@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中医古籍数据库标引加工系统</title>
+    <!-- Element Plus CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus@2.8.8/dist/index.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+        }
+        
+        #app {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 头部样式 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0 20px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .header-title {
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        /* 主内容区 */
+        .main-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        
+        /* 侧边栏 */
+        .sidebar {
+            width: 300px;
+            background: white;
+            border-right: 1px solid #e4e7ed;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .sidebar-header {
+            padding: 15px;
+            border-bottom: 1px solid #e4e7ed;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        
+        /* 主工作区 */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            margin: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+            overflow-y: auto; /* 右侧整体内容可滚动 */
+            overflow-x: hidden;
+            min-height: 0; /* 关键：允许内部滚动容器收缩 */
+        }
+        
+        .workspace-tabs {
+            border-bottom: 1px solid #e4e7ed;
+            flex: 1; /* 让el-tabs填满剩余空间 */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .workspace-tabs > .el-tabs__content {
+            flex: 1; /* 让el-tabs的内容区填满 */
+            overflow: hidden; /* 不在这里滚动，让子元素处理 */
+            min-height: 0;
+        }
+        
+        .workspace-tabs .el-tab-pane {
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .workspace-content {
+            flex: 1;
+            overflow-y: scroll;
+            padding: 20px;
+            padding-right: 20px;
+            height: 100%;
+        }
+        
+        /* 自定义滚动条样式 - 更明显 */
+        .workspace-content::-webkit-scrollbar {
+            width: 12px;
+        }
+        
+        .workspace-content::-webkit-scrollbar-track {
+            background: #f5f5f5;
+            border-radius: 6px;
+            margin: 5px 0;
+        }
+        
+        .workspace-content::-webkit-scrollbar-thumb {
+            background: #909399;
+            border-radius: 6px;
+            border: 2px solid #f5f5f5;
+        }
+        
+        .workspace-content::-webkit-scrollbar-thumb:hover {
+            background: #606266;
+        }
+        
+        .workspace-content::-webkit-scrollbar-thumb:active {
+            background: #303133;
+        }
+        
+        /* 让“处理流程说明”展开后单独滚动，不撑开整页 */
+        .pipeline-collapse .el-collapse-item__wrap {
+            max-height: 56vh;
+            overflow-y: auto;
+            padding-right: 12px;
+        }
+        
+        /* 弹窗正文和详情列表可滚动，避免超出视口 */
+        .el-dialog__body {
+            max-height: 72vh;
+            overflow-y: auto;
+        }
+        
+        /* 目录树样式 */
+        .chapter-tree {
+            margin-top: 10px;
+        }
+        
+        .action-toolbar { margin-bottom: 12px; }
+        /* 文本编辑器 */
+        .text-editor {
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            min-height: 400px;
+            padding: 15px;
+            line-height: 1.8;
+            font-size: 16px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .text-editor:focus {
+            outline: none;
+            border-color: #409eff;
+        }
+        
+        /* 标注高亮 */
+        .annotation-disease {
+            background-color: #fef0f0;
+            border-bottom: 2px solid #f56c6c;
+            cursor: pointer;
+        }
+        
+        .annotation-formula {
+            background-color: #f0f9ff;
+            border-bottom: 2px solid #409eff;
+            cursor: pointer;
+        }
+        
+        .annotation-herb {
+            background-color: #f0fdf4;
+            border-bottom: 2px solid #67c23a;
+            cursor: pointer;
+        }
+        
+        .annotation-term {
+            background-color: #fef9e7;
+            border-bottom: 2px solid #e6a23c;
+            cursor: pointer;
+        }
+        
+        /* 关键词标签 */
+        .keyword-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        /* 统计卡片 */
+        .stat-card {
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 15px;
+        }
+        
+        .stat-card-title {
+            font-size: 14px;
+            color: #909399;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #303133;
+        }
+        
+        /* OCR结果展示 */
+        .ocr-result {
+            background: #f9fafb;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .ocr-text-item {
+            padding: 8px;
+            margin-bottom: 5px;
+            background: white;
+            border-radius: 4px;
+            border-left: 3px solid #409eff;
+        }
+        
+                        /* 书目操作按钮样式 - 始终显示 */
+                        .el-sub-menu .book-actions {
+                            opacity: 1;
+                        }
+                        
+                        /* 卷操作按钮样式 - 鼠标悬停显示 */
+                        .el-menu-item .vol-actions {
+                            opacity: 0;
+                            transition: opacity 0.2s;
+                        }
+                        .el-menu-item:hover .vol-actions {
+                            opacity: 1;
+                        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 250px;
+            }
+            
+            .header-title {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 头部 -->
+        <div class="header">
+            <div class="header-title">
+                <i class="el-icon-reading"></i>
+                <span>中医古籍数据库标引加工系统</span>
+            </div>
+            <!-- API配置状态指示器 -->
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <el-tag 
+                    v-if="configStatus.loaded"
+                    :type="configStatus.arkApiKeySet ? 'success' : 'danger'"
+                    effect="plain"
+                    size="small"
+                    style="cursor: pointer;"
+                    @click="showConfigDialog"
+                >
+                    <i :class="configStatus.arkApiKeySet ? 'el-icon-success' : 'el-icon-warning'"></i>
+                    {{ configStatus.arkApiKeySet ? '✓ ARK_API_KEY 已配置' : '⚠ 未设置 ARK_API_KEY' }}
+                </el-tag>
+                <el-tag v-else type="info" effect="plain" size="small">
+                    <i class="el-icon-loading"></i> 检测配置中...
+                </el-tag>
+            </div>
+            <div class="header-actions">
+                <el-button type="primary" size="small" @click="showStatistics">
+                    <i class="el-icon-data-line"></i> 统计
+                </el-button>
+                <el-button size="small" @click="showHelp">
+                    <i class="el-icon-question"></i> 帮助
+                </el-button>
+            </div>
+        </div>
+        
+        <!-- 主内容区 -->
+        <div class="main-container">
+            <!-- 左侧边栏 - 书目列表 -->
+            <div class="sidebar">
+                <div class="sidebar-header">
+                    <strong>书目列表</strong>
+                    <div>
+                        <el-button size="small" @click="importBooksFromFs" icon="el-icon-folder-opened">导入样本</el-button>
+                        <el-button type="primary" size="small" @click="showCreateBookDialog">
+                            <i class="el-icon-plus"></i> 新建
+                        </el-button>
+                    </div>
+                </div>
+                <div class="sidebar-content">
+                    <el-input
+                        v-model="searchKeyword"
+                        placeholder="搜索书目..."
+                        prefix-icon="el-icon-search"
+                        size="small"
+                        clearable
+                        style="margin-bottom: 10px;"
+                    ></el-input>
+                    
+                    <el-menu
+                        :default-active="currentBookId ? `book-${currentBookId}` : ''"
+                        @select="handleLeftMenuSelect"
+                        @open="handleLeftMenuOpen"
+                        unique-opened
+                    >
+                        <el-sub-menu v-for="book in sideBooks" :key="book.id" :index="`book-${book.id}`">
+                            <template #title>
+                                <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                                    <span @dblclick.stop="renameBook(book)" title="双击重命名" style="cursor: text; flex: 1; overflow: hidden; text-overflow: ellipsis; margin-right: 10px;">
+                                        <i class="el-icon-reading" style="margin-right: 6px;"></i>{{ book.title }}
+                                    </span>
+                                    <span class="book-actions" @click.stop style="margin-left: 8px; display: inline-flex; align-items: center;">
+                                        <el-link :underline="false" type="primary" @click.stop="renameBook(book)" title="重命名" style="font-size: 14px; margin-right: 5px;">
+                                            ✎
+                                        </el-link>
+                                        <el-popconfirm title="确定从列表中移除此书目？" confirm-button-text="移除" cancel-button-text="取消" @confirm="deleteBook(book.id)">
+                                            <template #reference>
+                                                <el-link :underline="false" type="danger" title="移除" style="font-size: 14px; font-weight: bold;">
+                                                    ✕
+                                                </el-link>
+                                            </template>
+                                        </el-popconfirm>
+                                    </span>
+                                </div>
+                            </template>
+
+                            <!-- 打开书籍（选中右侧该书） -->
+                            <el-menu-item :index="`book-${book.id}`">
+                                <i class="el-icon-document"></i>
+                                <span>打开书籍</span>
+                            </el-menu-item>
+
+                            <!-- 加载中提示 -->
+                            <el-menu-item v-if="leftBookVolumesLoading[book.id]" disabled>
+                                <i class="el-icon-loading"></i>
+                                <span>加载卷列表...</span>
+                            </el-menu-item>
+
+                            <!-- 新建卷 -->
+                            <el-menu-item :index="`book-${book.id}-create-volume`" @click.stop="createVolumeForBook(book.id)">
+                                <i class="el-icon-plus"></i>
+                                <span>新建卷</span>
+                            </el-menu-item>
+
+                            <!-- 卷列表（仅一级：01/02/03...） -->
+                            <el-menu-item
+                                v-for="vol in (leftBookVolumes[book.id] || [])"
+                                :key="vol.id"
+                                :index="`book-${book.id}-vol-${vol.id}`"
+                            >
+                                <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
+                                    <span @dblclick.stop="renameVolume(vol.id, vol.title)" title="双击重命名" style="cursor: text; flex: 1; overflow: hidden; text-overflow: ellipsis; margin-right: 10px;">
+                                        <i class="el-icon-notebook-1" style="margin-right:6px;"></i>{{ vol.title }}
+                                    </span>
+                                    <span class="vol-actions">
+                                        <el-link type="primary" :underline="false" @click.stop="renameVolume(vol.id, vol.title)" title="重命名 (或双击卷名)" style="font-size:12px; margin-right:6px;">
+                                            重命名
+                                        </el-link>
+                                        <el-popconfirm title="确定删除该卷及其所有内容？" confirm-button-text="删除" cancel-button-text="取消" @confirm="deleteVolumeUnderBook(book.id, vol.id)">
+                                            <template #reference>
+                                                <el-link type="danger" :underline="false" title="删除" style="font-size:12px;">
+                                                    删除
+                                                </el-link>
+                                            </template>
+                                        </el-popconfirm>
+                                    </span>
+                                </div>
+                            </el-menu-item>
+                        </el-sub-menu>
+                    </el-menu>
+                </div>
+            </div>
+            
+            <!-- 主工作区 -->
+            <div class="workspace">
+                <el-tabs v-model="activeTab" class="workspace-tabs">
+                    <!-- 目录标引 -->
+                    <el-tab-pane label="目录标引" name="catalog">
+                        <div class="workspace-content">
+                            <div v-if="!currentBookId" style="text-align: center; padding: 50px; color: #909399;">
+                                <i class="el-icon-folder-opened" style="font-size: 64px; margin-bottom: 20px;"></i>
+                                <p>请先选择一本书</p>
+                            </div>
+                            
+                            <div v-else>
+                                <!-- 书籍简介区域 -->
+                                <el-card v-if="currentBook && currentBook.description" style="margin-bottom: 20px;">
+                                    <template #header>
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <span><strong>书籍简介</strong></span>
+                                        </div>
+                                    </template>
+                                    <div style="line-height: 1.8; color: #606266;">
+                                        <p><strong>书名：</strong>{{ currentBook.title }}</p>
+                                        <p v-if="currentBook.author"><strong>著者：</strong>{{ currentBook.author }}</p>
+                                        <p v-if="currentBook.dynasty"><strong>朝代：</strong>{{ currentBook.dynasty }}</p>
+                                        <p v-if="currentBook.category"><strong>分类：</strong>{{ currentBook.category }}</p>
+                                        <el-divider></el-divider>
+                                        <p><strong>内容简介：</strong></p>
+                                        <p style="white-space: pre-wrap; word-break: break-all;">{{ currentBookDisplayDescription }}</p>
+                                    </div>
+                                </el-card>
+
+                                <!-- 工具栏精简为三步流程，仅在下面的卡片中展示 -->
+
+                                <!-- 三步自动化处理管线 -->
+                                <el-card style="margin-bottom: 20px; background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%); border: 1px solid #667eea;">
+                                    <template #header>
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <i class="el-icon-magic-stick" style="color: #667eea; font-size: 18px;"></i>
+                                            <strong style="color: #667eea;">三步自动化处理管线</strong>
+                                            <el-tag type="warning" size="small">全自动</el-tag>
+                                        </div>
+                                    </template>
+
+                                    <div style="display: flex; gap: 10px; margin-bottom: 15px; align-items:center; flex-wrap: wrap;">
+                                        <el-button 
+                                            type="primary" 
+                                            size="small"
+                                            @click="step1BatchOcrRecognition"
+                                            :disabled="pipelineRunning"
+                                        >
+                                            <i class="el-icon-camera"></i> 第1步：OCR
+                                        </el-button>
+
+                                        <el-switch
+                                            v-model="ocrOnlyEmpty"
+                                            size="small"
+                                            active-text="仅处理未OCR页"
+                                            inactive-text="处理全部"
+                                        ></el-switch>
+                                        <el-tooltip content="开启后：仅识别没有文本的页面；已OCR的页面将跳过，不会覆盖" placement="top">
+                                          <i class="el-icon-info" style="color:#909399"></i>
+                                        </el-tooltip>
+
+                                        <el-button 
+                                            size="small"
+                                            @click="step2BuildHierarchy"
+                                            :disabled="pipelineRunning"
+                                        >
+                                            <i class="el-icon-connection"></i> 第2步：构建层级
+                                        </el-button>
+                                        <el-button 
+                                            size="small"
+                                            @click="step3PunctuationAndKeywords"
+                                            :disabled="pipelineRunning"
+                                        >
+                                            <i class="el-icon-collection-tag"></i> 第3步：页级Top3关键词（推荐）
+                                        </el-button>
+                                        <el-switch
+                                            v-model="kwOnlyEmpty"
+                                            size="small"
+                                            active-text="仅处理未标注页"
+                                            inactive-text="处理全部"
+                                        ></el-switch>
+                                        <el-tooltip content="开启后：仅提取没有关键词的页面；已有关键词的页面将跳过" placement="top">
+                                          <i class="el-icon-info" style="color:#909399"></i>
+                                        </el-tooltip>
+                                    </div>
+
+                                    <!-- 处理说明 -->
+                                    <el-collapse class="pipeline-collapse">
+                                        <el-collapse-item title="📖 处理流程说明" name="1">
+                                            <div style="font-size: 13px; line-height: 1.8; color: #606266;">
+                                                <p><strong>第1步：OCR（带标点的简体中文）</strong></p>
+                                                <p style="margin-left: 20px; margin-bottom: 10px;">
+                                                    遍历全书页面进行OCR识别，输出带标点的简体中文文本；如发现未加入的图片，会自动添加为“页”。
+                                                </p>
+                                                
+                                                <p><strong>第2步：构建层级（三层：卷/章/页）</strong></p>
+                                                <p style="margin-left: 20px; margin-bottom: 10px;">
+                                                    从全文识别出标题页（卷/章），其余页面作为“页”挂到最近的上级标题；不删除任何页面，保留每页与图片的一一对应。
+                                                </p>
+                                                
+                                                <p><strong>第3步：关键词标注（逐页）</strong></p>
+                                                <p style="margin-left: 20px;">
+                                                    对每一页的文本独立抽取实体并写入标注，同时汇总为关键词。
+                                                </p>
+                                            </div>
+                                        </el-collapse-item>
+                                    </el-collapse>
+                                </el-card>
+                                
+                                <div class="chapter-tree">
+                                    <div style="margin-bottom:8px; display:flex; gap:8px; flex-wrap:wrap;">
+                                        <el-button size="small" type="primary" icon="el-icon-plus" @click="createVolume">新建卷</el-button>
+                                        <el-button size="small" type="success" icon="el-icon-plus" @click="createChapter">新建章</el-button>
+                                        <el-button size="small" icon="el-icon-plus" @click="createPage">新建页</el-button>
+                                        <el-divider direction="vertical"></el-divider>
+                                        <el-button size="small" type="warning" icon="el-icon-folder-opened" @click="importFromStructure">
+                                            <i class="el-icon-download"></i> 从目录结构导入
+                                        </el-button>
+                                    </div>
+                                    <el-tree
+                                        :data="scopedChapters"
+                                        :props="treeProps"
+                                        node-key="id"
+                                        default-expand-all
+                                        draggable
+                                        :allow-drop="allowDrop"
+                                        @node-drop="handleDrop"
+                                        @node-click="handleChapterClick"
+                                    >
+                                        <template #default="{ node, data }">
+                                            <span class="tree-node">
+                                                <!-- 统一显示：如果有图片则是页，否则是目录 -->
+                                                <span class="tree-icon" style="margin-right: 5px;">
+                                                    <i v-if="data.image_path" class="el-icon-document" style="color: #909399;"></i>
+                                                    <i v-else class="el-icon-folder" style="color: #e6a23c;"></i>
+                                                </span>
+                                                
+                                                <span class="tree-title">
+                                                    {{ data.title }}
+                                                </span>
+                                                
+                                                <!-- 仅当不是页节点时，显示包含页数 -->
+                                                <template v-if="!data.image_path && countPages(data) > 0">
+                                                    <el-tag size="mini" type="info" effect="plain" style="margin-left:6px;">
+                                                        {{ countPages(data) }} 页
+                                                    </el-tag>
+                                                </template>
+                                                
+                                                <span class="tree-actions">
+                                                    <!-- 允许任意层级添加子节点 -->
+                                                    <el-link 
+                                                        type="success" 
+                                                        :underline="false" 
+                                                        @click.stop="createSubNode(data)" 
+                                                        title="添加子节点"
+                                                        style="margin-left:8px; font-weight: bold; font-size: 16px;"
+                                                    >
+                                                        +
+                                                    </el-link>
+                                                    <el-link type="primary" :underline="false" @click.stop="renameNode(data)" style="margin-left:8px;">重命名</el-link>
+                                                    <el-divider direction="vertical"></el-divider>
+                                                    <el-popconfirm title="确定删除该节点及其所有子节点？" confirm-button-text="删除" cancel-button-text="取消" @confirm.stop="deleteNode(data)">
+                                                        <template #reference>
+                                                            <el-link type="danger" :underline="false">删除</el-link>
+                                                        </template>
+                                                    </el-popconfirm>
+                                                </span>
+                                            </span>
+                                        </template>
+                                    </el-tree>
+                                </div>
+                            </div>
+                        </div>
+                    </el-tab-pane>
+                    
+                    <!-- 文本标引 -->
+                    <el-tab-pane label="文本标引" name="text">
+                        <div class="workspace-content">
+                            <div v-if="!currentChapter" style="text-align: center; padding: 50px; color: #909399;">
+                                <i class="el-icon-edit-outline" style="font-size: 64px; margin-bottom: 20px;"></i>
+                                <p>请先在目录中选择一个章节</p>
+                                <div style="margin-top: 30px;">
+                                    <el-button type="primary" size="medium" @click="activeTab = 'ocr'">
+                                        <i class="el-icon-camera"></i> 去OCR识别页面上传图片
+                                    </el-button>
+                                </div>
+                            </div>
+
+                            <div v-else>
+                                <el-page-header @back="currentChapter = null" :content="currentChapter.title"></el-page-header>
+
+                                <div style="margin: 20px 0;">
+                                    <el-button-group>
+                                        <el-button size="small" type="primary" @click="pageTop3Keywords">
+                                            <i class="el-icon-magic-stick"></i> 页级Top3关键词
+                                        </el-button>
+                                        <el-button size="small" @click="annotateText('病症')">
+                                            <i class="el-icon-warning"></i> 标注病症
+                                        </el-button>
+                                        <el-button size="small" @click="annotateText('方剂')">
+                                            <i class="el-icon-medicine-box"></i> 标注方剂
+                                        </el-button>
+                                        <el-button size="small" @click="annotateText('药材')">
+                                            <i class="el-icon-sugar"></i> 标注药材
+                                        </el-button>
+                                        <el-button size="small" @click="annotateText('术语')">
+                                            <i class="el-icon-collection-tag"></i> 标注术语
+                                        </el-button>
+                                    </el-button-group>
+                                    <el-button size="small" style="margin-left: 10px;" @click="showAnnotations">
+                                        <i class="el-icon-view"></i> 查看标注
+                                    </el-button>
+                                </div>
+                                
+                                <el-row :gutter="20" style="margin-top: 12px;">
+                                    <el-col :span="16">
+                                        <div style="margin-bottom: 12px;">
+                                            <h4>简体中文原文</h4>
+                                        </div>
+
+                                        <div
+                                            class="text-editor"
+                                            :key="renderKey"
+                                            contenteditable="false"
+                                            @mouseup="handleTextSelection"
+                                        >{{ simplifiedContentText }}</div>
+
+                                        <div v-if="currentChapter && currentChapter.sentences && currentChapter.sentences.length > 0" style="margin-top: 20px;">
+                                            <h4>分句结果 ({{ currentChapter.sentences.length }} 句)</h4>
+                                            <div style="margin-top: 10px;">
+                                                <div v-for="(sent, idx) in currentChapter.sentences" :key="idx" style="margin-bottom: 8px; padding: 8px; background: #f5f7fa; border-radius: 4px;">
+                                                    <span style="color: #909399; margin-right: 8px;">{{ sent.order }}.</span>
+                                                    <span>{{ sent.text }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </el-col>
+                                    <el-col :span="8">
+                                        <div style="border: 1px solid #ebeef5; border-radius: 4px; height: calc(100vh - 260px); overflow-y: auto; padding: 8px; background: #fff;">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                                <h4 style="margin: 4px 0;">对应页图片</h4>
+                                            </div>
+
+                                            <div style="margin: 8px 0;">
+                                                <h4 style="margin: 4px 0; display: flex; justify-content: space-between; align-items: center;">
+                                                    <span>本页Top3关键词</span>
+                                                    <el-button type="text" size="mini" @click="addPageAnnotation" style="padding: 0;">
+                                                        <i class="el-icon-plus"></i> 添加
+                                                    </el-button>
+                                                </h4>
+                                                <div class="keyword-list" v-if="filterAnnotations('页关键词').length > 0">
+                                                    <el-tag 
+                                                        v-for="(ann, idx) in filterAnnotations('页关键词')" 
+                                                        :key="'top3-'+idx" 
+                                                        type="info"
+                                                        closable
+                                                        @close="deleteAnnotation(ann.id)"
+                                                        @click="editAnnotation(ann)"
+                                                        style="cursor: pointer; margin: 2px;"
+                                                        title="点击编辑"
+                                                    >{{ ann.text }}</el-tag>
+                                                </div>
+                                                <div v-else style="color:#909399; font-size:12px;">暂无，点击上方"添加"按钮</div>
+                                            </div>
+
+                                            <div>
+                                                <!-- 有图片时：直接识别当前图片 -->
+                                                <el-button
+                                                    v-if="currentChapter && currentChapter.image_url"
+                                                    size="mini"
+                                                    type="primary"
+                                                    icon="el-icon-camera"
+                                                    @click="processCurrentImage"
+                                                    :loading="ocrProcessing"
+                                                >
+                                                    {{ ocrProcessing ? '识别中...' : '一键OCR' }}
+                                                </el-button>
+                                                <!-- 无图片时：上传按钮 -->
+                                                <el-upload
+                                                    v-else
+                                                    :action="`${apiBaseUrl}/chapters/${currentChapter.id}/ocr-image`"
+                                                    :on-success="handleChapterOcrSuccess"
+                                                    :before-upload="beforeUpload"
+                                                    :show-file-list="false"
+                                                    accept=".jpg,.jpeg,.png"
+                                                    style="display: inline-block;"
+                                                >
+                                                    <el-button size="mini" type="success" icon="el-icon-upload">
+                                                        上传图片
+                                                    </el-button>
+                                                </el-upload>
+                                            </div>
+
+                                            <div v-if="currentChapter && currentChapter.image_url">
+                                                <el-image
+                                                    :src="imageSrc"
+                                                    :preview-src-list="[imageSrc]"
+                                                    fit="contain"
+                                                    style="width: 100%;"
+                                                ></el-image>
+                                                <div style="margin-top: 8px; text-align: center;">
+                                                    <el-tag size="small" type="info">点击"一键OCR"识别此图片</el-tag>
+                                                </div>
+                                            </div>
+                                            <div v-else style="color: #909399; text-align: center; padding: 20px 0;">
+                                                <p>暂无图片</p>
+                                                <el-upload
+                                                    :action="`${apiBaseUrl}/chapters/${currentChapter.id}/ocr-image`"
+                                                    :on-success="handleChapterOcrSuccess"
+                                                    :before-upload="beforeUpload"
+                                                    :show-file-list="false"
+                                                    drag
+                                                    accept=".jpg,.jpeg,.png"
+                                                    style="margin-top: 10px;"
+                                                >
+                                                    <i class="el-icon-upload" style="font-size: 48px; color: #C0C4CC;"></i>
+                                                    <div class="el-upload__text" style="font-size: 12px;">
+                                                        点击或拖拽上传图片<br>
+                                                        <span style="color: #409EFF;">自动OCR+分句+标注</span>
+                                                    </div>
+                                                </el-upload>
+                                            </div>
+                                        </div>
+                                    </el-col>
+                                </el-row>
+                            </div>
+                        </div>
+                    </el-tab-pane>
+                    
+                    <!-- 关键词标引 -->
+                    <el-tab-pane label="关键词标引" name="keywords">
+                        <div class="workspace-content">
+                            <div v-if="!currentBookId" style="text-align: center; padding: 50px; color: #909399;">
+                                <i class="el-icon-collection-tag" style="font-size: 64px; margin-bottom: 20px;"></i>
+                                <p>请先选择一本书</p>
+                            </div>
+
+                            <div v-else>
+                                <el-row :gutter="20">
+                                    <!-- 左侧：关键词管理 -->
+                                    <el-col :span="12">
+                                        <el-card>
+                                            <template #header>
+                                                <strong>关键词管理</strong>
+                                            </template>
+
+                                            <el-form inline>
+                                                <el-form-item label="关键词">
+                                                    <el-input v-model="newKeyword.keyword" placeholder="输入关键词" size="small"></el-input>
+                                                </el-form-item>
+                                                <el-form-item label="类型">
+                                                    <el-select v-model="newKeyword.type" placeholder="选择类型" size="small">
+                                                        <el-option label="病证" value="病证"></el-option>
+                                                        <el-option label="方剂" value="方剂"></el-option>
+                                                        <el-option label="药材" value="药材"></el-option>
+                                                        <el-option label="术语" value="术语"></el-option>
+                                                    </el-select>
+                                                </el-form-item>
+                                                <el-form-item>
+                                                    <el-button type="primary" size="small" @click="addKeyword">
+                                                        <i class="el-icon-plus"></i> 添加
+                                                    </el-button>
+                                                </el-form-item>
+                                            </el-form>
+
+                                            <el-tabs v-model="keywordTab">
+                                                <el-tab-pane label="全部" name="all">
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="kw in keywords"
+                                                            :key="kw.id"
+                                                            :type="getKeywordTagType(kw.type)"
+                                                            closable
+                                                            @close="deleteKeyword(kw.id)"
+                                                            @click="editKeyword(kw)"
+                                                            style="cursor: pointer;"
+                                                            :title="'点击编辑 | 类型: ' + (kw.type || '未分类')"
+                                                        >
+                                                            {{ kw.keyword }} ({{ kw.frequency }})
+                                                        </el-tag>
+                                                    </div>
+                                                </el-tab-pane>
+                                                <el-tab-pane label="病症" name="病症">
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="kw in filterKeywords('病症')"
+                                                            :key="kw.id"
+                                                            type="danger"
+                                                            closable
+                                                            @close="deleteKeyword(kw.id)"
+                                                            @click="editKeyword(kw)"
+                                                            style="cursor: pointer;"
+                                                            title="点击编辑"
+                                                        >
+                                                            {{ kw.keyword }} ({{ kw.frequency }})
+                                                        </el-tag>
+                                                    </div>
+                                                </el-tab-pane>
+                                                <el-tab-pane label="方剂" name="方剂">
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="kw in filterKeywords('方剂')"
+                                                            :key="kw.id"
+                                                            type="primary"
+                                                            closable
+                                                            @close="deleteKeyword(kw.id)"
+                                                            @click="editKeyword(kw)"
+                                                            style="cursor: pointer;"
+                                                            title="点击编辑"
+                                                        >
+                                                            {{ kw.keyword }} ({{ kw.frequency }})
+                                                        </el-tag>
+                                                    </div>
+                                                </el-tab-pane>
+                                                <el-tab-pane label="药材" name="药材">
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="kw in filterKeywords('药材')"
+                                                            :key="kw.id"
+                                                            type="success"
+                                                            closable
+                                                            @close="deleteKeyword(kw.id)"
+                                                            @click="editKeyword(kw)"
+                                                            style="cursor: pointer;"
+                                                            title="点击编辑"
+                                                        >
+                                                            {{ kw.keyword }} ({{ kw.frequency }})
+                                                        </el-tag>
+                                                    </div>
+                                                </el-tab-pane>
+                                                <el-tab-pane label="页关键词" name="页关键词">
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="kw in filterKeywords('页关键词')"
+                                                            :key="kw.id"
+                                                            type="info"
+                                                            closable
+                                                            @close="deleteKeyword(kw.id)"
+                                                            @click="editKeyword(kw)"
+                                                            style="cursor: pointer;"
+                                                            title="点击编辑"
+                                                        >
+                                                            {{ kw.keyword }} ({{ kw.frequency }})
+                                                        </el-tag>
+                                                    </div>
+                                                </el-tab-pane>
+                                            </el-tabs>
+                                        </el-card>
+                                    </el-col>
+
+                                    <!-- 右侧：当前章节标注 -->
+                                    <el-col :span="12">
+                                        <el-card v-if="currentChapter">
+                                            <template #header>
+                                                <strong>{{ currentChapter.title }} - 标注结果</strong>
+                                            </template>
+
+                                            <div v-if="annotations && annotations.length > 0 || currentChapter">
+                                                <!-- 本页Top3关键词 -->
+                                                <div style="margin-bottom: 20px;">
+                                                    <h4 style="margin-bottom: 10px; color: #909399;">
+                                                        <i class="el-icon-collection-tag"></i> 本页Top3关键词 ({{ filterAnnotations('页关键词').length }})
+                                                        <el-button type="text" size="mini" @click="addPageAnnotation" style="margin-left: 10px;">
+                                                            <i class="el-icon-plus"></i> 添加
+                                                        </el-button>
+                                                    </h4>
+                                                    <div class="keyword-list">
+                                                        <el-tag 
+                                                            v-for="(ann, idx) in filterAnnotations('页关键词')" 
+                                                            :key="'pagekw-'+idx" 
+                                                            type="info" 
+                                                            size="medium"
+                                                            closable
+                                                            @close="deleteAnnotation(ann.id)"
+                                                            @click="editAnnotation(ann)"
+                                                            style="cursor: pointer;"
+                                                            title="点击编辑"
+                                                        >{{ ann.text }}</el-tag>
+                                                    </div>
+                                                </div>
+                                                <!-- 病症 -->
+                                                <div style="margin-bottom: 20px;">
+                                                    <h4 style="margin-bottom: 10px; color: #f56c6c;">
+                                                        <i class="el-icon-warning"></i> 病症 ({{ filterAnnotations('病症').length }})
+                                                    </h4>
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="(ann, idx) in filterAnnotations('病症')"
+                                                            :key="idx"
+                                                            type="danger"
+                                                            size="medium"
+                                                        >
+                                                            {{ ann.text }}
+                                                        </el-tag>
+                                                    </div>
+                                                </div>
+
+                                                <!-- 方剂 -->
+                                                <div style="margin-bottom: 20px;">
+                                                    <h4 style="margin-bottom: 10px; color: #409eff;">
+                                                        <i class="el-icon-medicine-box"></i> 方剂 ({{ filterAnnotations('方剂').length }})
+                                                    </h4>
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="(ann, idx) in filterAnnotations('方剂')"
+                                                            :key="idx"
+                                                            type="primary"
+                                                            size="medium"
+                                                        >
+                                                            {{ ann.text }}
+                                                        </el-tag>
+                                                    </div>
+                                                </div>
+
+                                                <!-- 药材 -->
+                                                <div v-if="filterAnnotations('药材').length > 0" style="margin-bottom: 20px;">
+                                                    <h4 style="margin-bottom: 10px; color: #67c23a;">
+                                                        <i class="el-icon-sugar"></i> 药材 ({{ filterAnnotations('药材').length }})
+                                                    </h4>
+                                                    <div class="keyword-list">
+                                                        <el-tag
+                                                            v-for="(ann, idx) in filterAnnotations('药材')"
+                                                            :key="idx"
+                                                            type="success"
+                                                            size="medium"
+                                                        >
+                                                            {{ ann.text }}
+                                                        </el-tag>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div v-else style="text-align: center; padding: 30px; color: #909399;">
+                                                <p>暂无标注</p>
+                                                <p style="font-size: 12px; margin-top: 10px;">请在"文本标引"页面进行智能标注</p>
+                                            </div>
+                                        </el-card>
+                                        <div v-else style="text-align: center; padding: 50px; color: #909399;">
+                                            <i class="el-icon-document" style="font-size: 48px; margin-bottom: 10px;"></i>
+                                            <p>请先选择章节</p>
+                                        </div>
+                                    </el-col>
+                                </el-row>
+                            </div>
+                        </div>
+                    </el-tab-pane>
+                    
+                    <!-- OCR识别 -->
+                    <el-tab-pane label="OCR识别" name="ocr">
+                        <div class="workspace-content">
+                            <!-- 顶部提示 -->
+                            <el-alert
+                                v-if="!currentBookId"
+                                title="⚠️ 请先在左侧选择或创建一本书"
+                                type="warning"
+                                :closable="false"
+                                style="margin-bottom: 20px;"
+                            ></el-alert>
+
+                            <el-row :gutter="20">
+                                <!-- 批量上传（推荐） -->
+                                <el-col :span="12">
+                                    <el-card shadow="always" style="border: 2px solid #409EFF;">
+                                        <template #header>
+                                            <div style="display: flex; align-items: center; justify-content: space-between;">
+                                                <span style="font-size: 16px; font-weight: bold;">
+                                                    <i class="el-icon-star-on" style="color: #F56C6C;"></i>
+                                                    一键OCR识别 + 分句 + 标注
+                                                </span>
+                                                <el-tag type="danger" size="small">推荐</el-tag>
+                                            </div>
+                                        </template>
+
+                                        <el-alert
+                                            title="功能说明"
+                                            type="info"
+                                            :closable="false"
+                                            style="margin-bottom: 15px;"
+                                        >
+                                            <p style="margin: 0; font-size: 13px;">
+                                                上传古籍图片后，系统将自动完成：<br>
+                                                1️⃣ OCR识别繁体文字<br>
+                                                2️⃣ 转换为简体中文<br>
+                                                3️⃣ 智能分句（Qwen2.5-7B）<br>
+                                                4️⃣ 自动标注病证和方剂
+                                            </p>
+                                        </el-alert>
+
+                                        <el-upload
+                                            :action="`${apiBaseUrl}/books/${currentBookId}/batch-ocr`"
+                                            :data="{format_style: 'traditional'}"
+                                            :on-success="handleBatchUploadSuccess"
+                                            :before-upload="beforeUpload"
+                                            drag
+                                            multiple
+                                            accept=".jpg,.jpeg,.png"
+                                            :disabled="!currentBookId"
+                                        >
+                                            <i class="el-icon-folder-add" style="font-size: 48px; color: #409EFF;"></i>
+                                            <div class="el-upload__text" style="font-size: 16px; font-weight: bold;">
+                                                点击或拖拽上传古籍图片
+                                            </div>
+                                            <template #tip>
+                                                <div style="font-size: 13px;">
+                                                支持多选，自动识别、分句、标注（推荐使用）
+                                                </div>
+                                            </template>
+                                        </el-upload>
+
+                                        <div v-if="batchProgress.show" style="margin-top: 20px;">
+                                            <h4>批量处理进度：</h4>
+                                            <el-progress :percentage="batchProgress.percent" :status="batchProgress.status"></el-progress>
+                                            <p>{{ batchProgress.message }}</p>
+                                        </div>
+                                    </el-card>
+                                </el-col>
+
+                                <!-- 单张上传 -->
+                                <el-col :span="12">
+                                    <el-card>
+                                        <template #header>
+                                            <span style="font-size: 16px; font-weight: bold;">单张图片识别</span>
+                                            <el-tag type="info" size="small" style="margin-left: 10px;">仅OCR</el-tag>
+                                        </template>
+                                        
+                                        <el-upload
+                                            :action="uploadUrl"
+                                            :data="{ book_id: currentBookId }"
+                                            :on-success="handleUploadSuccess"
+                                            :before-upload="beforeUpload"
+                                            drag
+                                            accept=".jpg,.jpeg,.png,.pdf"
+                                        >
+                                            <i class="el-icon-upload"></i>
+                                            <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
+                                            <template #tip>
+                                                <div>支持 jpg/png/pdf 格式，单个文件不超过100MB</div>
+                                            </template>
+                                        </el-upload>
+                                        
+                                        <div v-if="ocrResult" class="ocr-result">
+                                            <h4 style="margin-bottom: 10px;">识别结果：</h4>
+                                            <div v-for="(text, index) in ocrResult.texts" :key="index" class="ocr-text-item">
+                                                {{ index + 1 }}. {{ text }}
+                                            </div>
+                                        </div>
+                                    </el-card>
+                                </el-col>
+                            </el-row>
+                        </div>
+                    </el-tab-pane>
+
+                    <!-- 单页处理 -->
+                    <el-tab-pane label="单页处理" name="single">
+                        <div class="workspace-content">
+                            <div v-if="!currentChapter" style="text-align: center; padding: 50px; color: #909399;">
+                                <i class="el-icon-document" style="font-size: 64px; margin-bottom: 20px;"></i>
+                                <p>请先在左侧选择一个页面</p>
+                            </div>
+                            <div v-else>
+                                <el-row :gutter="20">
+                                    <!-- 左侧：图片预览 -->
+                                    <el-col :span="8">
+                                        <el-card shadow="never">
+                                            <template #header>
+                                                <div class="clearfix">
+                                                    <span><i class="el-icon-picture"></i> 图片预览</span>
+                                                    <el-button style="float: right; padding: 3px 0" type="text" @click="ocrSinglePage(currentChapter)" :loading="ocrProcessingId === currentChapter.id">
+                                                        <i class="el-icon-refresh"></i> 重做OCR
+                                                    </el-button>
+                                                </div>
+                                            </template>
+                                            <div style="min-height: 400px; background: #f5f7fa; display: flex; align-items: center; justify-content: center;">
+                                                <el-image 
+                                                    v-if="currentChapter.image_path"
+                                                    :src="getImageUrl(currentChapter.image_path)" 
+                                                    fit="contain"
+                                                    style="max-width: 100%; max-height: 500px;"
+                                                    :preview-src-list="[getImageUrl(currentChapter.image_path)]"
+                                                >
+                                                    <template #error>
+                                                        <div class="image-slot" style="text-align: center; color: #909399;">
+                                                            <i class="el-icon-picture-outline" style="font-size: 48px;"></i>
+                                                            <p>图片加载失败</p>
+                                                        </div>
+                                                    </template>
+                                                </el-image>
+                                                <div v-else style="color: #909399; text-align: center;">
+                                                    <i class="el-icon-picture-outline" style="font-size: 48px;"></i>
+                                                    <p>无图片</p>
+                                                </div>
+                                            </div>
+                                        </el-card>
+                                    </el-col>
+
+                                    <!-- 中间：文本编辑 -->
+                                    <el-col :span="8">
+                                        <el-card shadow="never">
+                                            <template #header>
+                                                <div class="clearfix">
+                                                    <span><i class="el-icon-document"></i> 文本内容</span>
+                                                    <el-button style="float: right; padding: 3px 0" type="text" @click="savePageContent">
+                                                        <i class="el-icon-check"></i> 保存
+                                                    </el-button>
+                                                </div>
+                                            </template>
+                                            <el-input
+                                                type="textarea"
+                                                v-model="currentChapter.simplified_content"
+                                                placeholder="OCR识别结果将显示在这里，可以手动编辑"
+                                                :rows="18"
+                                            ></el-input>
+                                        </el-card>
+                                    </el-col>
+
+                                    <!-- 右侧：关键词管理 -->
+                                    <el-col :span="8">
+                                        <el-card shadow="never">
+                                            <template #header>
+                                                <div class="clearfix">
+                                                    <span><i class="el-icon-collection-tag"></i> 本页关键词</span>
+                                                    <el-button style="float: right; padding: 3px 0" type="text" @click="addPageAnnotation">
+                                                        <i class="el-icon-plus"></i> 添加
+                                                    </el-button>
+                                                </div>
+                                            </template>
+                                            
+                                            <div v-if="annotations && annotations.length > 0" style="min-height: 350px;">
+                                                <div class="keyword-list">
+                                                    <el-tag 
+                                                        v-for="ann in annotations" 
+                                                        :key="ann.id" 
+                                                        :type="getKeywordTagType(ann.type || ann.annotation_type)"
+                                                        closable
+                                                        @close="deleteAnnotation(ann.id)"
+                                                        @click="editAnnotation(ann)"
+                                                        style="cursor: pointer; margin: 5px;"
+                                                        :title="'点击编辑 | 类型: ' + (ann.type || ann.annotation_type)"
+                                                    >
+                                                        {{ ann.text }}
+                                                    </el-tag>
+                                                </div>
+                                            </div>
+                                            <div v-else style="min-height: 350px; display: flex; align-items: center; justify-content: center; color: #909399;">
+                                                <div style="text-align: center;">
+                                                    <i class="el-icon-collection-tag" style="font-size: 48px;"></i>
+                                                    <p>暂无关键词，点击上方"添加"按钮</p>
+                                                </div>
+                                            </div>
+                                        </el-card>
+                                    </el-col>
+                                </el-row>
+                            </div>
+                        </div>
+                    </el-tab-pane>
+
+                </el-tabs>
+            </div>
+        </div>
+        
+        <!-- 新建书目对话框 -->
+        <el-dialog title="新建书目" v-model="createBookDialogVisible" width="600px">
+            <el-form :model="newBook" label-width="80px">
+                <el-form-item label="书名" required>
+                    <el-input v-model="newBook.title" placeholder="请输入书名"></el-input>
+                </el-form-item>
+                <el-form-item label="分类" required>
+                    <el-select v-model="newBook.category" placeholder="请选择分类">
+                        <el-option label="医经" value="医经"></el-option>
+                        <el-option label="本草" value="本草"></el-option>
+                        <el-option label="方剂" value="方剂"></el-option>
+                        <el-option label="诊法" value="诊法"></el-option>
+                        <el-option label="伤寒" value="伤寒"></el-option>
+                        <el-option label="温病" value="温病"></el-option>
+                        <el-option label="内科" value="内科"></el-option>
+                        <el-option label="外科" value="外科"></el-option>
+                        <el-option label="其他" value="其他"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="著者" required>
+                    <el-input v-model="newBook.author" placeholder="请输入著者"></el-input>
+                </el-form-item>
+                <el-form-item label="朝代">
+                    <el-select v-model="newBook.dynasty" placeholder="请选择朝代">
+                        <el-option label="先秦" value="先秦"></el-option>
+                        <el-option label="汉" value="汉"></el-option>
+                        <el-option label="唐" value="唐"></el-option>
+                        <el-option label="宋" value="宋"></el-option>
+                        <el-option label="元" value="元"></el-option>
+                        <el-option label="明" value="明"></el-option>
+                        <el-option label="清" value="清"></el-option>
+                        <el-option label="近现代" value="近现代"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="简介">
+                    <el-input type="textarea" v-model="newBook.description" rows="3"></el-input>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="createBookDialogVisible = false">取消</el-button>
+                <el-button type="primary" @click="createBook">确定</el-button>
+            </template>
+        </el-dialog>
+        
+        <!-- 新建章节对话框 -->
+        <el-dialog title="新建章节" v-model="createChapterDialogVisible" width="600px">
+            <el-form :model="newChapter" label-width="80px">
+                <el-form-item label="标题" required>
+                    <el-input v-model="newChapter.title" placeholder="请输入章节标题"></el-input>
+                </el-form-item>
+                <el-form-item label="层级">
+                    <el-select v-model="newChapter.level" placeholder="请选择层级">
+                        <el-option label="卷（第一级）" :value="1"></el-option>
+                        <el-option label="章（第二级）" :value="2"></el-option>
+                        <el-option label="节（第三级）" :value="3"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="内容">
+                    <el-input type="textarea" v-model="newChapter.content" rows="6"></el-input>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="createChapterDialogVisible = false">取消</el-button>
+                <el-button type="primary" @click="createChapter">确定</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- 三步处理管线进度对话框 -->
+        <el-dialog 
+            title="三步自动化处理管线" 
+            v-model="pipelineProgress.show"
+            width="600px"
+            :close-on-click-modal="false"
+            :close-on-press-escape="false"
+        >
+            <div style="text-align: center;">
+                <!-- 步骤指示器 -->
+                <div style="margin-bottom: 30px;">
+                    <el-steps :active="pipelineProgress.currentStep - 1" finish-status="success" align-center>
+                        <el-step title="批量OCR识别"></el-step>
+                        <el-step title="构建层级"></el-step>
+                        <el-step title="加标点与标注"></el-step>
+                    </el-steps>
+                </div>
+
+                <!-- 进度条 -->
+                <div style="margin-bottom: 20px;">
+                    <h3 style="margin-bottom: 10px;">{{ pipelineProgress.message }}</h3>
+                    <el-progress 
+                        :percentage="pipelineProgress.percent" 
+                        :status="pipelineProgress.status"
+                        :color="pipelineProgress.status === 'success' ? '#67c23a' : pipelineProgress.status === 'failed' ? '#f56c6c' : '#409eff'"
+                    ></el-progress>
+                </div>
+
+                <!-- 详细信息 -->
+                <div v-if="pipelineProgress.details.length > 0" style="text-align: left; background: #f5f7fa; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                    <div v-for="(detail, idx) in pipelineProgress.details" :key="idx" style="margin: 5px 0; color: #606266;">
+                        {{ detail }}
+                    </div>
+                </div>
+
+                <!-- 状态提示 -->
+                <div v-if="pipelineProgress.status === 'processing'" style="color: #409eff; font-size: 14px;">
+                    ⏳ 处理中，请勿关闭窗口...
+                </div>
+                <div v-else-if="pipelineProgress.status === 'success'" style="color: #67c23a; font-size: 14px;">
+                    ✓ 处理成功！
+                </div>
+                <div v-else-if="pipelineProgress.status === 'failed'" style="color: #f56c6c; font-size: 14px;">
+                    ✗ 处理失败，请查看错误信息
+                </div>
+            </div>
+
+            <template #footer>
+                <el-button 
+                    v-if="pipelineProgress.status !== 'processing'"
+                    type="primary" 
+                    @click="pipelineProgress.show = false"
+                >
+                    关闭
+                </el-button>
+                <span v-else style="color: #909399;">
+                    处理进行中...
+                </span>
+            </template>
+        </el-dialog>
+        <!-- 页列表对话框 -->
+        <el-dialog title="页列表" v-model="pageDialogVisible" width="80%">
+            <div style="display:flex; justify-content: space-between; align-items:center; margin-bottom: 12px;">
+                <div style="display:flex; gap: 10px;">
+                    <el-input v-model="pageSearch" placeholder="搜索标题/文件名" size="small" style="max-width:260px;" clearable></el-input>
+                    <el-button 
+                        type="primary" 
+                        size="small" 
+                        :disabled="selectedPages.length === 0"
+                        @click="openBatchMoveDialog"
+                    >
+                        批量移动选中页 ({{ selectedPages.length }})
+                    </el-button>
+                </div>
+                <el-space>
+                    <el-button size="small" icon="el-icon-refresh" @click="refreshPageList" :loading="pageListLoading">刷新</el-button>
+                    <el-button size="small" type="success" icon="el-icon-folder-add" @click="scanUnprocessedPages" :loading="scanningPages">{{ scanningPages ? '扫描中...' : '添加未识别页面' }}</el-button>
+                </el-space>
+            </div>
+
+            <el-table 
+                :data="pagedPages" 
+                border 
+                stripe 
+                height="60vh" 
+                v-loading="pageListLoading"
+                @selection-change="handlePageSelectionChange"
+            >
+                <el-table-column type="selection" width="55"></el-table-column>
+                <el-table-column type="index" label="#" width="60"></el-table-column>
+                <el-table-column label="预览" width="120">
+                    <template #default="{row}">
+                        <el-image :src="getChapterImage(row)" fit="cover" style="width: 90px; height: 90px; border-radius:4px; background:#f5f7fa"></el-image>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="order_num" label="顺序" width="80"></el-table-column>
+                <el-table-column label="操作" width="240">
+                    <template #default="{row}">
+                        <el-button size="mini" type="primary" icon="el-icon-view" @click="gotoChapter(row)">查看</el-button>
+                        <el-button size="mini" type="warning" icon="el-icon-camera" :loading="ocrProcessingId===row.id" @click="ocrSinglePage(row)">OCR识别</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <div style="display:flex; justify-content:flex-end; padding-top: 12px;">
+                <el-pagination background layout="prev, pager, next, sizes" :total="filteredPages.length" v-model:current-page="pageCurrent" :page-size="pageSize" :page-sizes="[10,20,50,100]"></el-pagination>
+            </div>
+
+            <template #footer>
+                <el-button @click="pageDialogVisible=false">关闭</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- 批量移动对话框 -->
+        <el-dialog title="批量移动页面" v-model="moveDialogVisible" width="500px">
+            <div>
+                <p style="margin-bottom: 15px;">已选择 <strong>{{ selectedPages.length }}</strong> 个页面，请选择目标节点：</p>
+                <div style="height: 300px; overflow-y: auto; border: 1px solid #dcdfe6; border-radius: 4px; padding: 10px;">
+                    <el-tree
+                        :data="chapters"
+                        :props="treeProps"
+                        node-key="id"
+                        default-expand-all
+                        highlight-current
+                        :expand-on-click-node="false"
+                        @node-click="handleMoveTargetClick"
+                    >
+                        <template #default="{ node, data }">
+                            <span class="custom-tree-node">
+                                <i v-if="data.level === 1" class="el-icon-folder-opened" style="color: #409eff;"></i>
+                                <i v-if="data.level === 2" class="el-icon-folder" style="color: #e6a23c;"></i>
+                                <span style="margin-left: 6px;">{{ data.title }}</span>
+                            </span>
+                        </template>
+                    </el-tree>
+                </div>
+                <div style="margin-top: 15px;" v-if="moveTargetNode">
+                    已选择目标：<el-tag size="small">{{ moveTargetNode.title }}</el-tag>
+                </div>
+            </div>
+            <template #footer>
+                <el-button @click="moveDialogVisible = false">取消</el-button>
+                <el-button type="primary" @click="confirmBatchMove" :disabled="!moveTargetNode">确定移动</el-button>
+            </template>
+        </el-dialog>
+    </div>
+    
+    <!-- Vue 3 -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <!-- Element Plus -->
+    <script src="https://cdn.jsdelivr.net/npm/element-plus@2.8.8/dist/index.full.js"></script>
+    <!-- Axios -->
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.7.9/dist/axios.min.js"></script>
+    
+    <script src="app.js?v=20251211-3"></script>
+</body>
+</html>

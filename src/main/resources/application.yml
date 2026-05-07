@@ -1,0 +1,75 @@
+server:
+  port: 6008
+
+tcm:
+  data-root: ${TCM_DATA_ROOT:${user.dir}/data}
+  source-root: ${TCM_SOURCE_ROOT:${user.dir}}
+
+spring:
+  application:
+    name: tcm-indexing
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:tcm_indexing}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${DB_MAX_POOL_SIZE:12}
+      minimum-idle: ${DB_MIN_IDLE:4}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:30000}
+      idle-timeout: ${DB_IDLE_TIMEOUT_MS:600000}
+      max-lifetime: ${DB_MAX_LIFETIME_MS:1800000}
+  jpa:
+    open-in-view: false
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+ark:
+  api-key: ${ARK_API_KEY:}
+  model: ${ARK_MODEL:doubao-seed-1-6-251015}
+  endpoint: ${ARK_ENDPOINT:https://ark.cn-beijing.volces.com/api/v3/chat/completions}
+  connect-timeout: ${ARK_CONNECT_TIMEOUT:10}
+  timeout: ${ARK_TIMEOUT:180}
+  max-concurrency: ${ARK_MAX_CONCURRENCY:4}
+  max-requests: ${ARK_MAX_REQUESTS:8}
+  max-requests-per-host: ${ARK_MAX_REQUESTS_PER_HOST:4}
+  max-idle-connections: ${ARK_MAX_IDLE_CONNECTIONS:8}
+  keep-alive-minutes: ${ARK_KEEP_ALIVE_MINUTES:5}
+
+concurrency:
+  pipeline:
+    core-pool-size: ${PIPELINE_CORE_POOL_SIZE:4}
+    max-pool-size: ${PIPELINE_MAX_POOL_SIZE:8}
+    queue-capacity: ${PIPELINE_QUEUE_CAPACITY:200}
+  pipeline-job:
+    core-pool-size: ${PIPELINE_JOB_CORE_POOL_SIZE:2}
+    max-pool-size: ${PIPELINE_JOB_MAX_POOL_SIZE:4}
+    queue-capacity: ${PIPELINE_JOB_QUEUE_CAPACITY:50}
+
+file:
+  upload-dir: ${tcm.data-root}/uploads
+  output-dir: ${tcm.data-root}/outputs
+  book-roots:
+    - ${tcm.source-root}/book
+    - ${tcm.source-root}/标引示例数据/未标注的书
+    - ${tcm.source-root}/标引示例数据/已标注的样本书
+
+logging:
+  level:
+    root: INFO
+    com.tcm.indexing: DEBUG
+    org.hibernate.SQL: WARN

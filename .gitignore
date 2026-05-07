@@ -1,0 +1,31 @@
+# Build output
+target/
+*.class
+
+# Maven wrapper/cache
+.m2/
+
+# Local data and generated assets
+data/
+book/
+标引示例数据/
+uploads/
+outputs/
+tmp-*
+中医古籍数据库标引加工系统.html
+
+# Local configuration
+.env
+
+# IDE metadata
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+*.iml
+
+# OS metadata
+.DS_Store
+Thumbs.db

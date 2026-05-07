@@ -1,0 +1,9 @@
+vue 3.5.29
+source: https://unpkg.com/vue@3.5.29/dist/vue.global.prod.js
+
+element-plus 2.13.4
+source js: https://unpkg.com/element-plus@2.13.4/dist/index.full.js
+source css: https://unpkg.com/element-plus@2.13.4/dist/index.css
+
+axios 1.13.6
+source: https://unpkg.com/axios@1.13.6/dist/axios.min.js
